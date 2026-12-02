@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.screenshots/
+
+# 微调后的模型权重（单文件超过 GitHub 100MB 限制，可由 train_biencoder.py / train_crossencoder.py 重新生成）
+*.safetensors
+*.pt
+*.bin

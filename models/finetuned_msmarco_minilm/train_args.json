@@ -1,0 +1,14 @@
+{
+  "data_dir": "data",
+  "corpus": null,
+  "train_file": null,
+  "base_model": "cross-encoder/ms-marco-MiniLM-L-12-v2",
+  "out_dir": "models/finetuned_msmarco_minilm",
+  "epochs": 20,
+  "batch_size": 8,
+  "lr": 5e-05,
+  "warmup_ratio": 0.1,
+  "neg_per_pos": 6,
+  "easy_neg_ratio": 0.25,
+  "seed": 42
+}

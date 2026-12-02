@@ -1,0 +1,122 @@
+{
+  "v1": {
+    "avg_sim": 0.2385,
+    "hit_rate": 0.75,
+    "compliance": 0.25,
+    "cannot_recall": 0.0,
+    "details": [
+      {
+        "qid": "q10",
+        "gold": "巴黎",
+        "pred": "法国的首都是巴黎。",
+        "sim": 0.3636,
+        "hit": true,
+        "compliant": false
+      },
+      {
+        "qid": "q11",
+        "gold": "生物体的遗传信息",
+        "pred": "DNA是脱氧核糖核酸，携带着生物体的遗传信息。",
+        "sim": 0.5161,
+        "hit": true,
+        "compliant": true
+      },
+      {
+        "qid": "q12",
+        "gold": "红色",
+        "pred": "火星的颜色主要是由于其表面含有氧化铁（即铁锈），这种物质在光照下呈现红色。因此，火星被称为“红色星球”。",
+        "sim": 0.0741,
+        "hit": true,
+        "compliant": false
+      },
+      {
+        "qid": "q13",
+        "gold": "CANNOTANSWER",
+        "pred": "根据提供的参考段落，没有直接涉及“超弦理论的验证实验”的内容。因此，无法从给定的段落中得出关于超弦理论验证实验的具体信息。",
+        "sim": 0.0,
+        "hit": false,
+        "compliant": false
+      }
+    ]
+  },
+  "v2": {
+    "avg_sim": 0.7455,
+    "hit_rate": 0.75,
+    "compliance": 0.75,
+    "cannot_recall": 1.0,
+    "details": [
+      {
+        "qid": "q10",
+        "gold": "巴黎",
+        "pred": "巴黎",
+        "sim": 1.0,
+        "hit": true,
+        "compliant": true
+      },
+      {
+        "qid": "q11",
+        "gold": "生物体的遗传信息",
+        "pred": "携带着生物体的遗传信息。",
+        "sim": 0.8,
+        "hit": true,
+        "compliant": true
+      },
+      {
+        "qid": "q12",
+        "gold": "红色",
+        "pred": "火星因氧化铁呈红。",
+        "sim": 0.1818,
+        "hit": false,
+        "compliant": false
+      },
+      {
+        "qid": "q13",
+        "gold": "CANNOTANSWER",
+        "pred": "CANNOTANSWER",
+        "sim": 1.0,
+        "hit": true,
+        "compliant": true
+      }
+    ]
+  },
+  "v3": {
+    "avg_sim": 0.9605,
+    "hit_rate": 1.0,
+    "compliance": 1.0,
+    "cannot_recall": 1.0,
+    "details": [
+      {
+        "qid": "q10",
+        "gold": "巴黎",
+        "pred": "巴黎",
+        "sim": 1.0,
+        "hit": true,
+        "compliant": true
+      },
+      {
+        "qid": "q11",
+        "gold": "生物体的遗传信息",
+        "pred": "携带着生物体的遗传信息",
+        "sim": 0.8421,
+        "hit": true,
+        "compliant": true
+      },
+      {
+        "qid": "q12",
+        "gold": "红色",
+        "pred": "红色",
+        "sim": 1.0,
+        "hit": true,
+        "compliant": true
+      },
+      {
+        "qid": "q13",
+        "gold": "CANNOTANSWER",
+        "pred": "CANNOTANSWER",
+        "sim": 1.0,
+        "hit": true,
+        "compliant": true
+      }
+    ]
+  }
+}

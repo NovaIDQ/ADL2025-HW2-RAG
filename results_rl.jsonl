@@ -1,0 +1,4 @@
+{"qid": "q10", "query": "法国首都", "chosen_m": 1, "retrieved_pids": ["p1"], "raw_llm": "<think>\n\n</think>\n\n巴黎", "pred_answer": "巴黎", "recall@10": null, "mrr@10": null}
+{"qid": "q11", "query": "DNA携带什么", "chosen_m": 1, "retrieved_pids": ["p19"], "raw_llm": "<think>\n\n</think>\n\n携带着生物体的遗传信息", "pred_answer": "携带着生物体的遗传信息", "recall@10": null, "mrr@10": null}
+{"qid": "q12", "query": "火星颜色", "chosen_m": 1, "retrieved_pids": ["p12"], "raw_llm": "<think>\n\n</think>\n\n红色", "pred_answer": "红色", "recall@10": null, "mrr@10": null}
+{"qid": "q13", "query": "超弦理论的验证实验", "chosen_m": 1, "retrieved_pids": ["p17"], "raw_llm": "<think>\n\n</think>\n\nCANNOTANSWER", "pred_answer": "CANNOTANSWER", "recall@10": null, "mrr@10": null}

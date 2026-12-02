@@ -1,0 +1,23 @@
+# Conda 环境配置 —— Python 3.12
+# 创建：conda env create -f environment.yml
+# 激活：conda activate rag-hw
+name: rag-hw
+channels:
+  - pytorch
+  - nvidia
+  - conda-forge
+  - defaults
+dependencies:
+  - python=3.12
+  - pip
+  - pytorch=2.8.0
+  - pytorch-cuda=12.4   # 需匹配本机CUDA版本，本地12.6亦可
+  - pip:
+    - transformers==4.56.1
+    - datasets==4.0.0
+    - tqdm==4.67.1
+    - sentence-transformers==5.1.0
+    - python-dotenv==1.1.1
+    - accelerate==1.10.1
+    - gdown
+    - faiss-gpu-cu12==1.12.0   # 本地若装不上，换成 faiss-gpu 或 faiss

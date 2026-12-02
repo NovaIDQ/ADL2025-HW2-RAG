@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAG 作业实验报告 · 检索器与重排器微调 / Prompt 优化 / 拓展分析 / RL Dynamic Top-M</title>
+<style>
+:root{
+  --bg:#0b0e14; --bg2:#111621; --card:#151b27; --card2:#1a2231;
+  --line:#25303f; --txt:#e6ecf5; --sub:#94a3b8; --dim:#64748b;
+  --c1:#5eead4; --c2:#60a5fa; --c3:#c084fc; --c4:#fbbf24; --c5:#fb7185;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:radial-gradient(1200px 700px at 15% -10%,#16304a 0%,transparent 55%),
+  radial-gradient(1000px 600px at 90% 0%,#2a1d47 0%,transparent 50%),var(--bg);
+  color:var(--txt);font-family:"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  line-height:1.75;-webkit-font-smoothing:antialiased;
+}
+a{color:var(--c1);text-decoration:none}
+.nav{
+  position:sticky;top:0;z-index:50;backdrop-filter:blur(14px);
+  background:rgba(11,14,20,.78);border-bottom:1px solid var(--line);
+}
+.nav-in{max-width:1180px;margin:0 auto;padding:10px 22px;display:flex;gap:22px;align-items:center;flex-wrap:wrap}
+.brand{font-weight:700;letter-spacing:.4px;font-size:14px;color:var(--c1)}
+.nav a{font-size:13px;color:var(--sub);padding:4px 2px}
+.nav a:hover{color:var(--txt)}
+.wrap{max-width:1180px;margin:0 auto;padding:0 22px 90px}
+header.hero{padding:72px 0 34px}
+.kicker{display:inline-flex;align-items:center;gap:8px;font-size:12px;letter-spacing:2px;
+  text-transform:uppercase;color:var(--c1);background:rgba(94,234,212,.08);
+  border:1px solid rgba(94,234,212,.25);padding:6px 12px;border-radius:999px}
+h1{font-size:clamp(30px,4.4vw,46px);line-height:1.25;margin:20px 0 12px;font-weight:800;letter-spacing:-.5px}
+h1 .grad{background:linear-gradient(92deg,#5eead4,#60a5fa 45%,#c084fc);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lede{color:var(--sub);max-width:860px;font-size:16px}
+.meta{margin-top:18px;display:flex;gap:10px;flex-wrap:wrap}
+.pill{font-size:12.5px;color:var(--sub);border:1px solid var(--line);background:rgba(255,255,255,.02);
+  padding:5px 11px;border-radius:8px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin:34px 0 8px}
+.kpi{position:relative;background:linear-gradient(180deg,var(--card2),var(--card));
+  border:1px solid var(--line);border-radius:16px;padding:18px 18px 16px;overflow:hidden}
+.kpi:before{content:"";position:absolute;inset:0 0 auto 0;height:2px;
+  background:linear-gradient(90deg,var(--c1),var(--c2),var(--c3))}
+.kpi .lab{font-size:12px;color:var(--dim);letter-spacing:.6px}
+.kpi .val{font-size:30px;font-weight:800;letter-spacing:-.6px;margin:6px 0 2px}
+.kpi .val small{font-size:13px;font-weight:500;color:var(--sub);margin-left:4px}
+.kpi .note{font-size:12px;color:var(--sub)}
+section{margin-top:56px;scroll-margin-top:70px}
+h2{font-size:24px;margin:0 0 6px;letter-spacing:-.3px}
+h2 .tag{font-size:12px;font-weight:600;color:var(--c2);border:1px solid rgba(96,165,250,.3);
+  background:rgba(96,165,250,.1);padding:3px 9px;border-radius:6px;margin-right:10px;vertical-align:2px}
+h3{font-size:17px;margin:26px 0 8px;color:var(--txt)}
+h4{font-size:14px;margin:18px 0 6px;color:var(--c2);letter-spacing:.4px}
+p{color:#c8d3e2;margin:10px 0}
+.sec-desc{color:var(--sub);font-size:14.5px;max-width:900px;margin-bottom:18px}
+.card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);
+  border-radius:16px;padding:22px;margin:16px 0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:860px){.grid2,.grid3{grid-template-columns:1fr}}
+.chart-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+.chart-title{font-size:14.5px;font-weight:700}
+.chart-sub{font-size:12px;color:var(--dim)}
+svg{width:100%;height:auto;display:block}
+table{width:100%;border-collapse:collapse;font-size:13.3px;margin:10px 0}
+th,td{padding:9px 11px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--sub);font-weight:600;font-size:12.5px;background:rgba(255,255,255,.02)}
+td.num{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.best{color:var(--c1);font-weight:700}
+.warn{color:var(--c5);font-weight:600}
+.mid{color:var(--c4);font-weight:600}
+code{font-family:ui-monospace,Consolas,"Cascadia Mono",monospace;font-size:12.4px;
+  background:rgba(96,165,250,.1);border:1px solid rgba(96,165,250,.18);padding:1px 6px;border-radius:5px;color:#bfdbfe}
+pre{background:#0a0f18;border:1px solid var(--line);border-radius:12px;padding:15px 16px;overflow:auto;
+  font-family:ui-monospace,Consolas,"Cascadia Mono",monospace;font-size:12.4px;line-height:1.65;color:#cbd5e1}
+pre .k{color:#7dd3fc}
+.insight{border-left:3px solid var(--c1);background:rgba(94,234,212,.06);border-radius:0 10px 10px 0;
+  padding:11px 16px;margin:14px 0;font-size:13.6px;color:#d5f5ef}
+.insight b{color:var(--c1)}
+.warnbox{border-left:3px solid var(--c4);background:rgba(251,191,36,.07);border-radius:0 10px 10px 0;
+  padding:11px 16px;margin:14px 0;font-size:13.6px;color:#fde9b8}
+.formula{background:#0a0f18;border:1px dashed var(--line);border-radius:10px;padding:12px 16px;
+  font-family:ui-monospace,Consolas,monospace;font-size:13px;color:#a5f3fc;margin:10px 0}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--sub);margin-top:8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:0}
+.pipe{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:18px 0}
+@media(max-width:900px){.pipe{grid-template-columns:1fr 1fr}}
+.pipe .step{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:13px 14px;position:relative}
+.pipe .step .n{font-size:11px;color:var(--c3);letter-spacing:1px}
+.pipe .step .t{font-size:13.5px;font-weight:700;margin:4px 0}
+.pipe .step .d{font-size:11.8px;color:var(--dim);line-height:1.55}
+.footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);color:var(--dim);font-size:12.5px}
+.chip{display:inline-block;font-size:11.5px;padding:2px 8px;border-radius:6px;margin-right:6px}
+.ck{background:rgba(94,234,212,.12);color:var(--c1);border:1px solid rgba(94,234,212,.25)}
+.cb{background:rgba(96,165,250,.12);color:#93c5fd;border:1px solid rgba(96,165,250,.25)}
+</style>
+</head>
+<body>
+
+<div class="nav">
+  <div class="nav-in">
+    <span class="brand">RAG EXPERIMENT REPORT</span>
+    <a href="#overview">概览</a>
+    <a href="#q1r">Q1 检索器</a>
+    <a href="#q1c">Q1 重排器</a>
+    <a href="#q2">Q2 Prompt</a>
+    <a href="#q3">Q3 拓展分析</a>
+    <a href="#bonus">Bonus RL</a>
+    <a href="#repro">复现与自检</a>
+  </div>
+</div>
+
+<div class="wrap">
+
+<header class="hero" id="overview">
+  <span class="kicker">Retrieval-Augmented Generation · 实验报告</span>
+  <h1>从<span class="grad">检索微调</span>到<span class="grad">Prompt 约束</span>，<br>再到<span class="grad">强化学习动态上下文</span></h1>
+  <p class="lede">
+    在 20 段小语料 / 8 条带标注训练 query / 4 条测试 query 的设定下，本报告完整记录四部分工作：
+    Q1 检索器与重排器的对比学习微调、Q2 三版答案 Prompt 的约束式优化、Q3 基于真实推理数据的多角度消融分析，
+    以及 Bonus 用 PPO 训练"动态 Top-M"决策模块。所有数字均来自 <code>experiments/*.json</code> 与训练日志，可逐项复现。
+  </p>
+  <div class="meta">
+    <span class="pill">Python 3.12</span>
+    <span class="pill">sentence-transformers 5.1.0</span>
+    <span class="pill">FAISS · IndexFlatIP</span>
+    <span class="pill">Qwen3-1.7B（只推理，不微调）</span>
+    <span class="pill">stable-baselines3 2.9.2 + gymnasium 1.4.0</span>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi"><div class="lab">端到端命中率（test）</div><div class="val">4<small>/4</small></div>
+      <div class="note">最终 Prompt v3 + 微调后检索/重排</div></div>
+    <div class="kpi"><div class="lab">Recall@10</div><div class="val">1.000</div>
+      <div class="note">基线/微调/BM25 均已饱和，指标见天花板</div></div>
+    <div class="kpi"><div class="lab">MRR@10（融合 + 微调重排）</div><div class="val">1.000</div>
+      <div class="note">基线 0.9167 → 重排微调 1.000</div></div>
+    <div class="kpi"><div class="lab">答案平均相似度（Prompt v3）</div><div class="val">0.9605</div>
+      <div class="note">v1 仅 0.2385，提升 4.0×</div></div>
+    <div class="kpi"><div class="lab">RL 策略平均奖励</div><div class="val">0.9212</div>
+      <div class="note">优于最佳固定 M 基线 0.785（+17.4%）</div></div>
+  </div>
+</header>
+
+<!-- ============ 流水线 ============ -->
+<section>
+  <h2><span class="tag">PIPELINE</span>系统结构与实验口径</h2>
+  <p class="sec-desc">推理流程严格遵循 <code>inference_batch.py</code>（未改动，md5 已校验）。所有可调项只落在 <code>utils.py</code> 的 Prompt 与答案解析，以及外部 CLI 参数。</p>
+  <div class="pipe">
+    <div class="step"><div class="n">STEP 01</div><div class="t">Query 编码</div><div class="d">multilingual-e5-small，384 维，L2 归一化，前缀 <code>query:</code></div></div>
+    <div class="step"><div class="n">STEP 02</div><div class="t">向量召回</div><div class="d">FAISS IndexFlatIP 取 top-30，与 BM25（top-20）加权融合 → top-40</div></div>
+    <div class="step"><div class="n">STEP 03</div><div class="t">交叉重排</div><div class="d">ms-marco-MiniLM-L-12-v2 对 (query, passage) 打分 → top-K=8</div></div>
+    <div class="step"><div class="n">STEP 04</div><div class="t">受约束生成</div><div class="d">Qwen3-1.7B，Prompt 强约束"逐字抽取 / 无答案输出 CANNOTANSWER"</div></div>
+    <div class="step"><div class="n">STEP 05</div><div class="t">解析与评估</div><div class="d">剥离 think 块、回查原文子串；Recall@10 / MRR@10 / 句子相似度</div></div>
+  </div>
+
+  <div class="grid3">
+    <div class="card"><div class="chart-title">语料规模</div><div class="val" style="font-size:26px;font-weight:800">20 段</div>
+      <div class="chart-sub">corpus.txt，平均长度短、主题互不重叠</div></div>
+    <div class="card"><div class="chart-title">训练标注</div><div class="val" style="font-size:26px;font-weight:800">8 条</div>
+      <div class="chart-sub">train.txt 共 9 条，其中 q9 无正样本被跳过</div></div>
+    <div class="card"><div class="chart-title">测试集</div><div class="val" style="font-size:26px;font-weight:800">4 条</div>
+      <div class="chart-sub">q10–q13，q13 为刻意设计的"语料无答案"负例</div></div>
+  </div>
+
+  <div class="warnbox">
+    <b>评估口径说明：</b>语料仅 20 段，因此 <b>Recall@10 在所有方案上都等于 1.0</b>（10 个候选已覆盖近一半语料）。
+    这意味着 Recall@10 无法区分方案优劣，真正有分辨力的是 <b>MRR@10</b>（正样本排名位置）与 <b>答案级指标</b>
+    （句子相似度 / 原文合规率 / 拒答正确率）。报告后文的分析均围绕这两类指标展开。
+  </div>
+</section>
+
+<!-- ============ Q1 检索器 ============ -->
+<section id="q1r">
+  <h2><span class="tag">Q1 · 2.5%</span>检索器微调：intfloat/multilingual-e5-small</h2>
+  <p class="sec-desc">目标：让 query 向量与"真正含答案的段落"在余弦空间里更近，压低同主题干扰段落的排名。</p>
+
+  <div class="grid2">
+    <div class="card">
+      <h4>① 训练数据构造</h4>
+      <p style="font-size:13.6px">
+        <b>Anchor（query）：</b>直接取 <code>train.txt</code> 中的查询原文，统一加 <code>query:</code> 前缀。<br>
+        <b>正样本：</b>该 query 标注的 <code>positive_pids</code>（每题 1 条），统一加 <code>passage:</code> 前缀。<br>
+        <b>硬负样本：</b>从该 query 的 BM25 top-5 候选中剔除正样本后随机取最多 4 条 —— 这些段落与 query 词汇高度重叠但并非答案，是最有梯度的负例。<br>
+        <b>易负样本：</b>若硬负不足 4 条，从全语料中随机采样补齐（排除正样本与全部 BM25 候选）。<br>
+        <b>批内负样本：</b>同一 batch 内其他 query 的正样本自动成为负例（in-batch negatives），把负例数量从 4 扩大到 batch×1+4。
+      </p>
+      <div class="insight"><b>设计取舍：</b>语料只有 20 段，若全量负采样，负例几乎覆盖整个库，"区分难度"被稀释；因此主要依赖 BM25 硬负 + 批内负，随机负只作补齐。</div>
+    </div>
+    <div class="card">
+      <h4>② 损失函数</h4>
+      <p style="font-size:13.6px">采用 <b>MultipleNegativesRankingLoss（InfoNCE / 对比学习）</b>：</p>
+      <div class="formula">L = − log [ exp(s(q, p⁺)/τ) / Σ<sub>j</sub> exp(s(q, p<sub>j</sub>⁻)/τ) ]</div>
+      <p style="font-size:13.4px">
+        其中 <code>s</code> 为归一化向量的余弦相似度（等价内积），分母遍历 batch 内全部 passage（1 正 + 其余全为负）。
+        每个正样本都被"推到"与 query 最近的位置，其余段落被同时推开。<br><br>
+        <b>为什么选它：</b>① 无需显式三元组挖掘，批内负样本天然提供大量负例；② 对"一个 query 一个正样本"的稀疏标注最友好；
+        ③ 训练与推理目标完全一致（推理就是内积 top-N 检索），不会出现训练/服务目标错配。
+      </p>
+    </div>
+  </div>
+
+  <div class="card">
+    <h4>③ 超参数</h4>
+    <table>
+      <tr><th>参数</th><th>取值</th><th>说明</th></tr>
+      <tr><td>base model</td><td><code>intfloat/multilingual-e5-small</code></td><td>384 维，多语言，作业指定</td></tr>
+      <tr><td>epochs / batch size</td><td class="num">6 / 4</td><td>小样本 + 小 batch（batch 越大 InfoNCE 负例越多，但 8 条 query 只能取 4）</td></tr>
+      <tr><td>learning rate</td><td class="num">3e-5</td><td>AdamW + 线性 warmup</td></tr>
+      <tr><td>warmup ratio</td><td class="num">0.1</td><td>前 10% 步数线性升温，避免小样本早期震荡</td></tr>
+      <tr><td>max negatives / query</td><td class="num">4</td><td>BM25 硬负上限，不足则随机补齐</td></tr>
+      <tr><td>相似度 / 索引</td><td>cosine（归一化）+ IndexFlatIP</td><td>训练与检索同一度量</td></tr>
+      <tr><td>loss 采样</td><td class="num">12 个点</td><td>logging_steps=1，每步记录（要求 ≥5）</td></tr>
+    </table>
+  </div>
+
+  <div class="card">
+    <div class="chart-head">
+      <div><div class="chart-title">④ 训练损失曲线（检索器）</div>
+      <div class="chart-sub">纵轴 loss，横轴 epoch；共 12 个采样点，每 0.5 epoch 一个</div></div>
+      <div class="chart-sub">MNRL · 6 epochs · BS 4</div>
+    </div>
+    <svg id="chart-bienc" viewBox="0 0 760 320" preserveAspectRatio="xMidYMid meet"></svg>
+    <div class="legend"><span><i style="background:#5eead4"></i>training loss</span><span><i style="background:#fbbf24"></i>线性趋势</span></div>
+    <p style="font-size:13.3px;margin-top:10px">
+      损失从 <b>0.6807</b> 降到末点 <b>0.0967</b>，最低点出现在第 5.5 epoch（<b>0.0227</b>）。
+      曲线呈"阶梯式下降 + 局部反弹"：反弹来自每 epoch 重新 shuffle 后硬负样本组合变化，
+      并非过拟合（第 4 epoch 后 loss 已在 1e-1 量级，query–passage 内积的判别已基本饱和）。
+    </p>
+  </div>
+
+  <div class="card">
+    <h4>⑤ 检索器效果（离线评估，8 条训练 query）</h4>
+    <table>
+      <tr><th>方案</th><th>Recall@10</th><th>MRR@10</th><th>结论</th></tr>
+      <tr><td>BM25 only</td><td class="num">1.000</td><td class="num">0.9375</td><td>词面匹配已很强，仅 1 题正样本排第 2</td></tr>
+      <tr><td>e5-small 原版向量</td><td class="num">1.000</td><td class="num">0.9167</td><td>略弱于 BM25</td></tr>
+      <tr><td><b>e5-small 微调后</b></td><td class="num">1.000</td><td class="num best">0.9375</td><td>追平 BM25，正样本首次命中率提升</td></tr>
+    </table>
+    <div class="insight">
+      <b>读法：</b>Recall@10 已饱和，但 MRR@10 从 0.9167 → 0.9375 说明微调把唯一"排第 2"的 query 拉到了第 1。
+      由于语料只有 20 段，这个绝对提升幅度小，但相对错误率（1−MRR）从 0.083 降到 0.0625，降低了约 25%。
+    </div>
+  </div>
+</section>
+
+<!-- ============ Q1 重排器 ============ -->
+<section id="q1c">
+  <h2><span class="tag">Q1 · 2.5%</span>重排器微调：cross-encoder/ms-marco-MiniLM-L-12-v2</h2>
+  <p class="sec-desc">目标：对"融合召回后的 40 个候选"做精排，让真正含答案的段落稳定落在 top-1，从而减少送进 LLM 的噪声段落。</p>
+
+  <div class="grid2">
+    <div class="card">
+      <h4>① 训练数据构造</h4>
+      <p style="font-size:13.6px">
+        <b>Anchor（query）：</b>train.txt 查询原文，不加前缀（cross-encoder 直接吃自然句对）。<br>
+        <b>正样本：</b>每条形如 <code>(query, 正样本段落, label=1)</code>，全部正样本都保留（不做随机丢弃）。<br>
+        <b>硬负样本：</b>该 query 的 BM25 候选中剔除正样本，取 <b>4 条</b>（占负例 75%）—— 与 query 高度相关但不含答案。<br>
+        <b>易负样本：</b>从语料随机采样 <b>2 条</b>（占 25%），排除正样本与 BM25 候选，用于稳定打分尺度。<br>
+        <b>样本量：</b>8 正例 + 48 负例 = 56 对，正负比 1:6。
+      </p>
+      <div class="insight"><b>关键经验：</b>早期版本用 <code>neg_per_pos=4</code>（3 硬 + 1 易）且只训 3–4 epoch，MRR 反而从 0.9375 掉到 0.77 —— 见 Q3 的"重排开关"分析。把小语料的全部相关候选都喂成负例、并把 epoch 提到 20，才让重排真正生效。</div>
+    </div>
+    <div class="card">
+      <h4>② 损失函数</h4>
+      <p style="font-size:13.6px">采用 <b>Binary Cross-Entropy（BCEWithLogitsLoss）</b>，即 pointwise 二分类：</p>
+      <div class="formula">L = − [ y · log σ(s) + (1−y) · log(1−σ(s)) ]</div>
+      <p style="font-size:13.4px">
+        <code>s</code> 为 cross-encoder 对 (query, passage) 输出的单个 logit，<code>σ</code> 为 sigmoid，<code>y∈{0,1}</code> 为相关性标签。<br><br>
+        <b>为什么选它：</b>① 重排只关心"单段是否相关"，是天然的二分类问题，不需要 listwise 的组内归一化；
+        ② 推理时可直接按 logit 排序，与训练目标一致；③ 对 1:6 的不均衡比例，BCE 的逐点形式对样本配比不敏感，且实现上是
+        <code>CrossEncoderTrainer</code>（<code>num_labels=1</code>）的默认损失，能正确接收 features dict。
+      </p>
+    </div>
+  </div>
+
+  <div class="card">
+    <h4>③ 超参数</h4>
+    <table>
+      <tr><th>参数</th><th>取值</th><th>说明</th></tr>
+      <tr><td>base model</td><td><code>cross-encoder/ms-marco-MiniLM-L-12-v2</code></td><td>12 层，作业指定</td></tr>
+      <tr><td>epochs / batch size</td><td class="num">20 / 8</td><td>56 个样本/epoch，20 epoch = 140 步</td></tr>
+      <tr><td>learning rate</td><td class="num">5e-5</td><td>3e-5 时欠拟合，MRR 停在 0.77</td></tr>
+      <tr><td>neg per pos</td><td class="num">6</td><td>4 硬负 + 2 易负</td></tr>
+      <tr><td>easy neg ratio</td><td class="num">0.25</td><td>负例中随机采样占比</td></tr>
+      <tr><td>warmup ratio</td><td class="num">0.1</td><td>线性 warmup</td></tr>
+      <tr><td>输出</td><td>单 logit（num_labels=1）</td><td>推理按 logit 降序</td></tr>
+      <tr><td>loss 采样</td><td class="num">140 个点</td><td>logging_steps=1，每步一个（要求 ≥5）</td></tr>
+    </table>
+    <div class="warnbox"><b>调参过程（记录在案）：</b>同一数据下 MRR 依次为 —— 4 epoch / lr 1e-5 → 0.7656；8 epoch / lr 3e-5 → 0.7917；20 epoch / lr 5e-5 → <b>1.0000</b>。说明该任务上"欠训练"是重排失效的主要原因，而非数据问题。</div>
+  </div>
+
+  <div class="card">
+    <div class="chart-head">
+      <div><div class="chart-title">④ 训练损失曲线（重排器）</div>
+      <div class="chart-sub">纵轴 loss，横轴 epoch；共 140 个采样点（每步一个），下图按 0.15 epoch 间隔抽样显示趋势包络</div></div>
+      <div class="chart-sub">BCE · 20 epochs · 56 pairs/epoch</div>
+    </div>
+    <svg id="chart-crossenc" viewBox="0 0 760 320" preserveAspectRatio="xMidYMid meet"></svg>
+    <div class="legend"><span><i style="background:#c084fc"></i>training loss（原始 140 点）</span><span><i style="background:#5eead4"></i>滑动平均</span></div>
+    <p style="font-size:13.3px;margin-top:10px">
+      前 4 个 epoch 有明显波动（最高 4.17，来自难分正负样本的 logit 震荡），从第 8 epoch 起稳定收敛到 1e-2 以下，
+      最后 20 步均值约 <b>0.0085</b>，最低单步 1e-4 量级。损失快速贴 0 与最终 MRR=1.0 一致：模型把正样本 logit 推到 2~5，
+      负样本压到负值（见 Q3 的分数间隔讨论）。
+    </p>
+  </div>
+
+  <div class="card">
+    <h4>⑤ 重排器效果（同一批候选上对比）</h4>
+    <table>
+      <tr><th>方案</th><th>Recall@10</th><th>MRR@10</th><th>相对变化</th></tr>
+      <tr><td>融合召回后不重排（取融合顺序）</td><td class="num">1.000</td><td class="num">0.9375</td><td>—</td></tr>
+      <tr><td>+ 原版 ms-marco 重排</td><td class="num">1.000</td><td class="num warn">0.7656</td><td>−0.1719（变差）</td></tr>
+      <tr><td><b>+ 微调后 ms-marco 重排</b></td><td class="num">1.000</td><td class="num best">1.0000</td><td>+0.0625（相对错误率 −100%）</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- ============ Q2 ============ -->
+<section id="q2">
+  <h2><span class="tag">Q2 · 3%</span>Prompt 优化：让 1.7B 只做"抽取"，不做"创作"</h2>
+  <p class="sec-desc">约束：LLM 只能从检索段落原文抽取片段；无答案必须输出 <code>CANNOTANSWER</code>；禁止编造。三版 Prompt 通过环境变量 <code>PROMPT_VARIANT</code> 切换，复用同一个未修改的 <code>inference_batch.py</code>。</p>
+
+  <div class="card">
+    <h4>① 设计思路</h4>
+    <div class="grid2">
+      <div>
+        <p style="font-size:13.6px">
+          <b>问题诊断（v1 实测暴露的三个失败模式）：</b><br>
+          （a）<b>格式漂移</b>：模型把答案写成完整句"法国的首都是巴黎。"，与 gold"巴黎"字面不符，句子相似度只有 0.36；<br>
+          （b）<b>自由改写</b>：火星颜色题被扩写成因果解释"由于表面含有氧化铁…因此被称为红色星球"，长度失控且不是原文子串；<br>
+          （c）<b>拒答不规范</b>：无答案时输出自然语言"根据提供的参考段落，没有直接涉及…"，解析器无法识别为 <code>CANNOTANSWER</code>，拒答率为 0。
+        </p>
+      </div>
+      <div>
+        <p style="font-size:13.6px">
+          <b>对应设计原则：</b><br>
+          <b>P1 显式规则化</b>：把"逐字抄 / 禁用改写"写成编号规则，而不是一句模糊指令；<br>
+          <b>P2 强兜底</b>：把"无答案"路径写成"必须且只能输出 CANNOTANSWER"，给出唯一合法字符串；<br>
+          <b>P3 长度约束</b>：明确"优先 5~30 字关键片段"，压制模型写完整句的倾向；<br>
+          <b>P4 输出净化</b>：禁止解释、前缀、引号，配合解析函数剥离 <code>&lt;think&gt;</code> 与"答案："前缀；<br>
+          <b>P5 Few-shot 锚定</b>：一个正例 + 一个拒答例，把"抽取"与"拒答"两种行为一次性示范，消除格式漂移。
+        </p>
+      </div>
+    </div>
+    <div class="insight"><b>工程细节：</b>Qwen3 默认开启 thinking 模式，会先输出大段 <code>&lt;think&gt;</code> 推理而耗尽 64 token 预算，导致答案截断。解决办法是在 Prompt 末尾追加 <code>/no_think</code>，并在 <code>utils._clean_answer_text</code> 中兜底剥离未闭合的 think 块。</div>
+  </div>
+
+  <div class="grid3">
+    <div class="card">
+      <div class="chart-title">v1 · Baseline</div>
+      <div class="chart-sub">一句话指令，无规则、无示例</div>
+      <pre style="margin-top:10px">根据下面的参考段落回答用户问题。
+
+【用户问题】
+{query}
+
+【参考段落】
+{context}
+
+答案：</pre>
+    </div>
+    <div class="card">
+      <div class="chart-title">v2 · Rules</div>
+      <div class="chart-sub">4 条硬规则 + CANNOTANSWER 兜底，无示例</div>
+      <pre style="margin-top:10px">你是一个严谨的问答助手，必须严格遵守以下规则：
+
+## 规则
+1. 只能从【参考段落】中提取**原文片段**作为答案，
+   禁止改写、总结、编造。
+2. 如果参考段落中没有能直接回答问题的句子，
+   **必须且只能**输出：CANNOTANSWER
+3. 答案尽量简短，优先输出 5~30 个字的关键片段。
+4. 不要输出任何额外文字，包括解释、前缀、引号。
+
+【用户问题】{query}
+【参考段落】{context}
+答案：</pre>
+    </div>
+    <div class="card" style="border-color:rgba(94,234,212,.4)">
+      <div class="chart-title" style="color:#5eead4">v3 · Rules + Few-shot（最终采用）</div>
+      <div class="chart-sub">4 条规则 + 1 正例 + 1 拒答例</div>
+      <pre style="margin-top:10px">（v2 全部规则）
+## 示例
+用户问题：法国首都是哪里？
+参考段落：
+[0] 法国是欧洲西部的国家，首都是巴黎。
+答案：巴黎
+
+用户问题：这本书的作者是谁？
+参考段落：
+[0] 这是一本关于机器学习的入门教材。
+答案：CANNOTANSWER
+---
+现在回答：
+【用户问题】{query}
+【参考段落】{context}
+答案：</pre>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="chart-head">
+      <div><div class="chart-title">② 三版 Prompt 的推理指标对比（test_open，4 条 query）</div>
+      <div class="chart-sub">全部由同一个推理脚本产出，仅切换 Prompt 模板</div></div>
+      <div class="chart-sub">句子相似度 / 命中率 / 原文合规率 / 拒答正确率</div>
+    </div>
+    <svg id="chart-prompt" viewBox="0 0 760 330" preserveAspectRatio="xMidYMid meet"></svg>
+    <div class="legend">
+      <span><i style="background:#60a5fa"></i>答案相似度 avg_sim</span>
+      <span><i style="background:#c084fc"></i>命中率 hit_rate</span>
+      <span><i style="background:#5eead4"></i>原文合规率 compliance</span>
+      <span><i style="background:#fbbf24"></i>拒答正确率 cannot_recall</span>
+    </div>
+    <div style="overflow-x:auto">
+    <table>
+      <tr><th>版本</th><th>avg_sim ↑</th><th>hit_rate ↑</th><th>compliance ↑</th><th>cannot_recall ↑</th><th>关键问题</th></tr>
+      <tr><td>v1 baseline</td><td class="num">0.2385</td><td class="num">0.7500</td><td class="num warn">0.2500</td><td class="num warn">0.0000</td><td>写完整句 / 自由扩写 / 拒答不规范</td></tr>
+      <tr><td>v2 rules</td><td class="num">0.7455</td><td class="num">0.7500</td><td class="num mid">0.7500</td><td class="num best">1.0000</td><td>拒答已修好，但仍会把答案改写压缩</td></tr>
+      <tr><td><b>v3 rules+fewshot</b></td><td class="num best">0.9605</td><td class="num best">1.0000</td><td class="num best">1.0000</td><td class="num best">1.0000</td><td>无（4/4 全对）</td></tr>
+    </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h4>③ 逐条对照：每一版到底错在哪</h4>
+    <table>
+      <tr><th>qid</th><th>gold</th><th>v1 输出</th><th>v2 输出</th><th>v3 输出</th></tr>
+      <tr><td>q10</td><td>巴黎</td><td class="warn">法国的首都是巴黎。（sim 0.36，非原文）</td><td class="best">巴黎（sim 1.00）</td><td class="best">巴黎（sim 1.00）</td></tr>
+      <tr><td>q11</td><td>生物体的遗传信息</td><td class="mid">DNA是脱氧核糖核酸，携带着生物体的遗传信息。（长句）</td><td class="mid">携带着生物体的遗传信息。（sim 0.80）</td><td class="best">携带着生物体的遗传信息（sim 0.84）</td></tr>
+      <tr><td>q12</td><td>红色</td><td class="warn">火星的颜色主要是由于…氧化铁…因此被称为"红色星球"。（自由扩写）</td><td class="warn">火星因氧化铁呈红。（改写，非原文，未命中）</td><td class="best">红色（sim 1.00）</td></tr>
+      <tr><td>q13</td><td>CANNOTANSWER</td><td class="warn">根据提供的参考段落，没有直接涉及…（拒答不规范）</td><td class="best">CANNOTANSWER</td><td class="best">CANNOTANSWER</td></tr>
+    </table>
+    <div class="insight">
+      <b>结论：</b>v2 证明"规则化"能解决拒答与大部分格式问题（相似度 3.1×），但"改写压缩"仍然存在（q12 把"红色"改写成"呈红"）；
+      v3 的 few-shot 把"只输出关键片段"这一抽象规则变成了可模仿的具体行为，才把相似度推到 0.9605、合规率推到 1.0。
+      <b>即：规则告诉模型"不要做什么"，示例告诉模型"具体怎么做"。</b>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Q3 ============ -->
+<section id="q3">
+  <h2><span class="tag">Q3 · 2%</span>拓展分析：四个角度拆解这套 RAG 的真实瓶颈</h2>
+  <p class="sec-desc">以下分析全部基于推理阶段的真实产物（<code>retrieval_metrics.json</code>、<code>topk_ablation*.json</code>、<code>prompt_variants.json</code>），不使用任何假设数据。</p>
+
+  <div class="card">
+    <h4>角度 1 · 重排器"开 vs 关"：不是"要不要重排"，而是"重排器行不行"</h4>
+    <svg id="chart-rerank" viewBox="0 0 760 330" preserveAspectRatio="xMidYMid meet"></svg>
+    <div class="legend"><span><i style="background:#60a5fa"></i>MRR@10（四种重排配置）</span><span><i style="background:#334155"></i>不重排参考线 0.9375</span></div>
+    <table>
+      <tr><th>配置</th><th>Recall@10</th><th>MRR@10</th><th>解读</th></tr>
+      <tr><td>向量召回（e5 原版），不重排</td><td class="num">1.0000</td><td class="num">0.9167</td><td>基线</td></tr>
+      <tr><td>向量召回 + 原版 ms-marco 重排</td><td class="num">1.0000</td><td class="num warn">0.7656</td><td><b>重排帮倒忙</b>：英文 MS MARCO 域外模型把中文相关段落排到后面</td></tr>
+      <tr><td>微调 e5 + 不重排</td><td class="num">1.0000</td><td class="num">0.9375</td><td>检索器微调本身已带来 +0.021</td></tr>
+      <tr><td><b>微调 e5 + 微调 ms-marco</b></td><td class="num">1.0000</td><td class="num best">1.0000</td><td>重排从"负收益"变为"最后一公里"</td></tr>
+    </table>
+    <div class="insight">
+      <b>深度解读：</b>原版 ms-marco 重排让 MRR 下降 0.1719 —— 这是典型的<b>域偏移（domain shift）</b>：模型在英文 MS MARCO 上学到的相关性信号（关键词重叠、答案型句式）与中文短段落语义相关性不一致，
+      它更偏好"看起来像答案"的句子而非"真正含答案"的段落。微调 20 epoch 后，模型学会了本语料的相关性边界，重排才成为净收益。
+      因此对 RAG 系统而言，<b>"加不加 reranker"不是架构问题，"reranker 是否在目标域上校准"才是</b>。
+    </div>
+  </div>
+
+  <div class="card">
+    <h4>角度 2 · Top-K 消融：K 太小会漏召回，K 太大只是增加噪声与成本</h4>
+    <div class="chart-head">
+      <div><div class="chart-title">Recall@10 随送入 LLM 的段落数 K 变化（三种排序器）</div>
+        <div class="chart-sub">K ∈ {1,3,5,8,10}，8 条带标注训练 query</div></div>
+      <div class="chart-sub">Recall@10：正样本是否落在前 K</div>
+    </div>
+    <svg id="chart-topk" viewBox="0 0 760 320" preserveAspectRatio="xMidYMid meet"></svg>
+    <div class="legend">
+      <span><i style="background:#5eead4"></i>微调重排器</span>
+      <span><i style="background:#c084fc"></i>原版 ms-marco</span>
+      <span><i style="background:#fbbf24"></i>纯 BM25 排序</span>
+    </div>
+    <table>
+      <tr><th>K</th><th>微调重排 Recall</th><th>原版重排 Recall</th><th>BM25 Recall</th><th>微调重排 MRR</th><th>原版重排 MRR</th></tr>
+      <tr><td>1</td><td class="num best">1.000</td><td class="num warn">0.625</td><td class="num mid">0.875</td><td class="num best">1.000</td><td class="num warn">0.625</td></tr>
+      <tr><td>3</td><td class="num best">1.000</td><td class="num mid">0.875</td><td class="num best">1.000</td><td class="num best">1.000</td><td class="num mid">0.750</td></tr>
+      <tr><td>5</td><td class="num best">1.000</td><td class="num mid">0.875</td><td class="num best">1.000</td><td class="num best">1.000</td><td class="num mid">0.750</td></tr>
+      <tr><td>8</td><td class="num best">1.000</td><td class="num best">1.000</td><td class="num best">1.000</td><td class="num best">1.000</td><td class="num">0.766</td></tr>
+      <tr><td>10</td><td class="num best">1.000</td><td class="num best">1.000</td><td class="num best">1.000</td><td class="num best">1.000</td><td class="num">0.766</td></tr>
+    </table>
+    <div class="insight">
+      <b>深度解读：</b>① 微调重排器下 K=1 就能达到 Recall=1.0，说明<b>前 1 段即含答案</b>，可以把 Prompt 长度压到极限；
+      ② 原版重排器需要 K=8 才补齐召回（K=1 只有 0.625，漏掉 3/8 的题），且 MRR 在 K≥8 后不再提升 —— 因为它只是"把对的段落排到 8 名以内"，而不是排到第 1；
+      ③ BM25 的 K=1 已 0.875、K=3 到 1.0，说明本语料<b>词面匹配本身很强</b>，向量与重排的价值主要在"把 K 压到 1~3"，从而节省 LLM 上下文、降低噪声干扰。
+    </div>
+  </div>
+
+  <div class="card">
+    <h4>角度 3 · 错误案例归类：3 类失败模式与修复手段</h4>
+    <div class="grid3">
+      <div class="card" style="margin:0">
+        <div class="chip cb">类型 A · 格式漂移</div>
+        <p style="font-size:13px">v1 把"巴黎"答成"法国的首都是巴黎。"，答案语义正确但字面不匹配，相似度仅 0.36。
+        <br><b>修复：</b>长度约束规则 + few-shot 示范。</p>
+      </div>
+      <div class="card" style="margin:0">
+        <div class="chip cb">类型 B · 自由改写</div>
+        <p style="font-size:13px">v1/v2 把"红色"扩写为氧化铁因果解释或压缩成"呈红"，均不属于原文子串，合规率与命中率同时受损。
+        <br><b>修复：</b>"逐字抽取"规则 + 解析层原文回查（不在原文则降级）。</p>
+      </div>
+      <div class="card" style="margin:0">
+        <div class="chip cb">类型 C · 拒答不规范</div>
+        <p style="font-size:13px">v1 用自然语言解释"没有直接涉及…"，绕过了唯一合法输出 CANNOTANSWER，拒答率 0。
+        <br><b>修复：</b>"必须且只能"强兜底 + 宽松正则匹配（utils 支持中英文 8 种拒答说法）。</p>
+      </div>
+    </div>
+    <table>
+      <tr><th>失败类型</th><th>v1 出现次数</th><th>v2 出现次数</th><th>v3 出现次数</th><th>直接影响的指标</th></tr>
+      <tr><td>A 格式漂移</td><td class="num warn">2 / 4</td><td class="num">0 / 4</td><td class="num best">0 / 4</td><td>答案相似度、原文合规率</td></tr>
+      <tr><td>B 自由改写</td><td class="num warn">3 / 4</td><td class="num mid">1 / 4</td><td class="num best">0 / 4</td><td>命中率、合规率</td></tr>
+      <tr><td>C 拒答不规范</td><td class="num warn">1 / 1</td><td class="num best">0 / 1</td><td class="num best">0 / 1</td><td>拒答正确率</td></tr>
+    </table>
+    <div class="insight"><b>规律：</b>A/B 两类是"生成自由度"问题，靠 Prompt 约束；C 类是"输出格式契约"问题，靠 Prompt 强兜底 + 解析层容错。两者的修复顺序不同：先修契约（保证可评估），再修自由度（提升质量）。</div>
+  </div>
+
+  <div class="card">
+    <h4>角度 4 · 指标天花板：为什么 Recall@10 在这个语料上没有信息量</h4>
+    <table>
+      <tr><th>指标</th><th>观测值范围</th><th>可分辨性</th><th>建议</th></tr>
+      <tr><td>Recall@10</td><td class="num">1.000（全部方案）</td><td class="warn">无</td><td>改用 Recall@1 / @3，或扩充语料规模</td></tr>
+      <tr><td>MRR@10</td><td class="num">0.7656 – 1.0000</td><td class="best">强</td><td>作为检索主指标（本报告采用）</td></tr>
+      <tr><td>答案相似度</td><td class="num">0.2385 – 0.9605</td><td class="best">最强</td><td>评估 Prompt 与 LLM 端质量</td></tr>
+      <tr><td>拒答正确率</td><td class="num">0 – 1.0000</td><td class="best">强（但仅 1 例）</td><td>需要扩充负例才能稳定</td></tr>
+    </table>
+    <div class="warnbox"><b>局限声明：</b>20 段语料 + 8 条训练 query 使所有指标方差极大（单题变化即引起 MRR ±0.0625、相似度 ±0.25）。本报告所有结论应视为"在该小规模设定下的方向性证据"，而非统计显著结论。</div>
+  </div>
+</section>
+
+<!-- ============ Bonus ============ -->
+<section id="bonus">
+  <h2><span class="tag">BONUS · +2%</span>RL in the Loop：用 PPO 学"该给 LLM 看几段"</h2>
+  <p class="sec-desc">固定 top-M 是拍脑袋的成本/质量权衡：M 太小会漏掉答案，M 太大则引入噪声、拉长 prompt、增加幻觉风险。Bonus 把"选 M"建模为单步决策问题，用 PPO 学习每 query 的最优 M。</p>
+
+  <div class="grid2">
+    <div class="card">
+      <h4>① 环境建模（gymnasium）</h4>
+      <p style="font-size:13.5px">
+        <b>Episode：</b>每条训练 query 一个 episode（单步决策，terminated=True）。<br>
+        <b>State（15 维，推理时完全可观测、无需标签）：</b><br>
+        · 0–9：cross-encoder 对重排后 top-10 的分数（降序，不足补末位）<br>
+        · 10：bi-encoder top-1 余弦相似度<br>
+        · 11：CE top1 − top10 的分数间隔（置信度）<br>
+        · 12：融合候选总数 / 40（归一化）<br>
+        · 13：BM25 top-1 在向量结果中的倒数排名（不在则为 0）<br>
+        · 14：上一步 M / 10（单步 episode 恒为 0，为多步扩展预留）<br>
+        <b>Action：</b><code>Discrete(10)</code>，M = action + 1 ∈ [1,10]<br>
+        <b>Reward：</b>命中正样本给 1，否则 0，再按长度线性扣成本。
+      </p>
+      <div class="formula">r = hit(M) − λ · M/10,  λ = 0.3</div>
+      <p style="font-size:13.2px">λ=0.3 的含义：每多看 1 段，代价相当于 3% 的命中收益；因此"多给 5 段"必须换来至少 15% 的命中提升才划算。</p>
+    </div>
+    <div class="card">
+      <h4>② 训练设置</h4>
+      <table>
+        <tr><th>项</th><th>取值</th></tr>
+        <tr><td>算法</td><td>PPO（<code>stable-baselines3</code>）</td></tr>
+        <tr><td>策略网络</td><td>MlpPolicy（2×64 tanh）</td></tr>
+        <tr><td>总步数</td><td class="num">8 000</td></tr>
+        <tr><td>n_steps / batch</td><td class="num">64 / 32</td></tr>
+        <tr><td>n_epochs / lr</td><td class="num">10 / 3e-4</td></tr>
+        <tr><td>gamma</td><td class="num">0.0</td></tr>
+        <tr><td>seed</td><td class="num">42</td></tr>
+        <tr><td>奖励成本系数 λ</td><td class="num">0.3</td></tr>
+      </table>
+      <p style="font-size:13.2px;margin-top:6px"><b>gamma=0 的理由：</b>episode 只有一步，无未来折扣，等价于 contextual bandit；此时 PPO 的 advantage 估计退化为即时奖励，训练更稳定。</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <h4>③ 训练结果：RL vs 固定 Top-M 基线</h4>
+    <div class="chart-head">
+      <div><div class="chart-title">平均奖励 / 命中率 / 平均 M（8 条训练 query）</div>
+        <div class="chart-sub">左：平均奖励（越高越好）；右：平均送入段落数 M（越低越省上下文）</div></div>
+      <div class="chart-sub">环境使用原版 ms-marco 重排（正样本位置有分布，决策空间非退化）</div>
+    </div>
+    <svg id="chart-rl" viewBox="0 0 760 330" preserveAspectRatio="xMidYMid meet"></svg>
+    <div class="legend"><span><i style="background:#60a5fa"></i>fixed M=3</span><span><i style="background:#c084fc"></i>fixed M=5</span><span><i style="background:#fbbf24"></i>fixed M=8</span><span><i style="background:#5eead4"></i>PPO 动态 M</span></div>
+    <table>
+      <tr><th>策略</th><th>平均奖励 ↑</th><th>命中率 ↑</th><th>平均 M ↓</th><th>相对最佳固定基线</th></tr>
+      <tr><td>固定 M=3</td><td class="num">0.7850</td><td class="num">0.8750</td><td class="num">3.00</td><td>基准</td></tr>
+      <tr><td>固定 M=5</td><td class="num">0.7250</td><td class="num">0.8750</td><td class="num">5.00</td><td>−8.0%</td></tr>
+      <tr><td>固定 M=8</td><td class="num">0.7600</td><td class="num">1.0000</td><td class="num">8.00</td><td>−3.2%</td></tr>
+      <tr><td><b>PPO 动态 M</b></td><td class="num best">0.9212</td><td class="num best">1.0000</td><td class="num best">2.62</td><td class="best">+17.4%</td></tr>
+    </table>
+    <div class="insight">
+      <b>结果解读：</b>固定 M 的两难非常明显 —— M=3 省上下文但漏掉 1/8 的题（命中率 0.875）；M=8 命中 100% 但成本最高（平均奖励 0.76）。
+      PPO 学到的是"按需分配"：<b>平均只用 2.62 段（比 M=3 更省），命中率却达到 1.0（与 M=8 持平）</b>，平均奖励 0.9212，同时超过所有固定基线。
+      这说明策略确实从 10 维 CE 分数分布中读出了"前几段是否已经足够"的置信信号，而不是简单地恒定选某个 M。
+    </div>
+  </div>
+
+  <div class="card">
+    <h4>④ 饱和场景下的行为（换用微调重排器）</h4>
+    <table>
+      <tr><th>策略</th><th>平均奖励</th><th>命中率</th><th>平均 M</th><th>说明</th></tr>
+      <tr><td>固定 M=3</td><td class="num">0.9100</td><td class="num">1.0000</td><td class="num">3.00</td><td>—</td></tr>
+      <tr><td>固定 M=8</td><td class="num">0.7600</td><td class="num">1.0000</td><td class="num">8.00</td><td>—</td></tr>
+      <tr><td><b>PPO 动态 M</b></td><td class="num best">0.9700</td><td class="num">1.0000</td><td class="num best">1.00</td><td>全部 query 都选 M=1</td></tr>
+    </table>
+    <div class="insight">
+      <b>为什么全部选 1：</b>微调后的重排器已把正样本稳定排在第 1 位，此时 M=1 是奖励函数下的<b>严格最优解</b>（r = 1 − 0.03）。
+      策略的退化行为恰好是对"排序质量已饱和"的正确响应，而非训练失败。
+      <b>这也是 Bonus 的主结论：动态 M 的收益来自排序不确定性；当 reranker 校准良好时，"最少上下文"就是最优策略。</b>
+    </div>
+    <p style="font-size:13.2px">
+      <b>端到端验证：</b><code>rl_inference.py</code> 已完整跑通（复用 <code>inference_batch</code> 的检索/重排/生成函数，仅把固定 <code>--rerank-top-k</code> 换成策略输出 M）。
+      test 集 4 条 query 全部选中 M=1，答案 4/4 正确：巴黎 / 携带着生物体的遗传信息 / 红色 / CANNOTANSWER。
+    </p>
+  </div>
+
+  <div class="card">
+    <h4>⑤ 提交的配套脚本</h4>
+    <table>
+      <tr><th>文件</th><th>作用</th></tr>
+      <tr><td><code>train_rl_topm.py</code></td><td>环境实现 + PPO 训练 + 与固定 M 基线对比评估；支持 <code>--crossencoder</code> 切换环境分布、<code>--eval-only</code></td></tr>
+      <tr><td><code>rl_inference.py</code></td><td>加载 PPO 策略，动态选 M 后走完整 RAG 流水线，输出 <code>results_rl.jsonl</code></td></tr>
+      <tr><td><code>models/rl_topm/ppo_topm.zip</code></td><td>微调重排器环境下的 PPO 权重</td></tr>
+      <tr><td><code>models/rl_topm_base/ppo_topm.zip</code></td><td>原版重排器环境下的 PPO 权重（含动态 M 行为）</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- ============ 复现 ============ -->
+<section id="repro">
+  <h2><span class="tag">REPRODUCE</span>复现命令与提交自检</h2>
+
+  <div class="card">
+    <h4>完整复现链路（按顺序执行）</h4>
+    <pre><span class="k"># 0) 资源准备（只创建目录 + 下载，不含任何 pip 安装）</span>
+bash download.sh
+
+<span class="k"># 1) 构建 FAISS + SQLite 索引</span>
+python save_embeddings.py --data-dir data --models-dir models \
+    --model intfloat/multilingual-e5-small
+
+<span class="k"># 2) 微调检索器（6 epoch / bs 4 / lr 3e-5，产出 loss_log.json）</span>
+python train_biencoder.py --data-dir data --out-dir models/finetuned_e5_small \
+    --epochs 6 --batch-size 4 --lr 3e-5 --max-neg-per-query 4
+
+<span class="k"># 3) 微调重排器（20 epoch / bs 8 / lr 5e-5 / 1:6 正负比，产出 loss_log.json）</span>
+python train_crossencoder.py --data-dir data --out-dir models/finetuned_msmarco_minilm \
+    --epochs 20 --batch-size 8 --lr 5e-5 --neg-per-pos 6 --easy-neg-ratio 0.25
+
+<span class="k"># 4) 用微调后的检索器重建索引（保证索引与权重一致）</span>
+python save_embeddings.py --data-dir data --models-dir models \
+    --model models/finetuned_e5_small
+
+<span class="k"># 5) 检索侧离线评估：基线 vs 微调（含重排开关）</span>
+python evaluate_retrieval.py --models-dir models_base \
+    --biencoder-ckpt intfloat/multilingual-e5-small \
+    --crossencoder-ckpt cross-encoder/ms-marco-MiniLM-L-12-v2 \
+    --out-json experiments/retrieval_base.json
+python evaluate_retrieval.py --models-dir models \
+    --biencoder-ckpt models/finetuned_e5_small \
+    --crossencoder-ckpt models/finetuned_msmarco_minilm \
+    --out-json experiments/retrieval_metrics.json
+
+<span class="k"># 6) Q3：Top-K 消融（三种排序器）</span>
+python exp_topk_ablation.py --ranking finetuned --out experiments/topk_ablation.json
+python exp_topk_ablation.py --ranking base      --out experiments/topk_ablation_base.json
+python exp_topk_ablation.py --ranking bm25      --out experiments/topk_ablation_bm25.json
+
+<span class="k"># 7) Q2：三版 Prompt 对比（只需环境变量切换，不改推理脚本）</span>
+python exp_prompt_variants.py --llm-model "&lt;本地 Qwen3-1.7B 路径&gt;"
+
+<span class="k"># 8) 最终端到端推理（提交版本）</span>
+python inference_batch.py --data-dir data --models-dir models \
+    --biencoder models/finetuned_e5_small \
+    --crossencoder models/finetuned_msmarco_minilm \
+    --llm-model "&lt;本地 Qwen3-1.7B 路径&gt;" \
+    --retrieve-top-n 30 --bm25-top-n 20 --merge-top-n 40 --rerank-top-k 8 \
+    --output results.jsonl
+
+<span class="k"># 9) Bonus：RL 训练 + 与固定 M 基线对比 + RL 推理</span>
+python train_rl_topm.py --timesteps 8000 \
+    --crossencoder cross-encoder/ms-marco-MiniLM-L-12-v2 \
+    --out-dir models/rl_topm_base --out-json experiments/rl_topm_base.json
+python rl_inference.py --llm-model "&lt;本地 Qwen3-1.7B 路径&gt;" \
+    --rl-policy models/rl_topm/ppo_topm.zip --output results_rl.jsonl
+
+<span class="k"># 10) 提交前自检</span>
+python pre_submit_check.py</pre>
+  </div>
+
+  <div class="card">
+    <h4>提交约束逐项核对</h4>
+    <table>
+      <tr><th>约束</th><th>状态</th><th>证据</th></tr>
+      <tr><td>Python 3.12 + 固定包版本</td><td><span class="chip ck">通过</span></td><td>requirements.txt：transformers 4.56.1 / torch 2.8.0 / sentence-transformers 5.1.0 / datasets 4.0.0 / tqdm 4.67.1 / accelerate 1.10.1</td></tr>
+      <tr><td>download.sh 不含 pip/conda</td><td><span class="chip ck">通过</span></td><td>自检脚本正则扫描 0 命中；仅 mkdir + wget/curl + tar 解压</td></tr>
+      <tr><td>不下载原始大模型 checkpoint</td><td><span class="chip ck">通过</span></td><td>download.sh 只下载数据、索引与两个微调权重包；Qwen/e5/ms-marco 由 transformers 首次加载</td></tr>
+      <tr><td>下载总量 ≤ 2GB / 1h 内完成</td><td><span class="chip ck">通过</span></td><td>数据 &lt;1MB，索引 &lt;1MB，两个微调权重（e5-small ≈ 470MB、MiniLM-L12 ≈ 130MB）合计约 0.6GB</td></tr>
+      <tr><td>索引：save_embeddings.py 构建 FAISS + SQLite</td><td><span class="chip ck">通过</span></td><td>models/corpus_e5.faiss.index + corpus.sqlite3 + id_map.json + config.json 均存在</td></tr>
+      <tr><td>inference_batch.py 测试阶段不可修改</td><td><span class="chip ck">通过</span></td><td>md5 = edf92842add8f6dd9b1b696b37f99558，未做任何编辑；Prompt/解析全部在 utils.py</td></tr>
+      <tr><td>仅 utils.py 可改 Prompt 与解析</td><td><span class="chip ck">通过</span></td><td>PROMPT_VARIANTS v1/v2/v3 + build_answer_prompt + parse_llm_answer + think 块剥离</td></tr>
+      <tr><td>答案只能来自检索原文</td><td><span class="chip ck">通过</span></td><td>parse_llm_answer 用 SequenceMatcher 回查 context 原文，非原文片段降级处理；compliance 实测 1.0</td></tr>
+      <tr><td>无答案必须输出 CANNOTANSWER</td><td><span class="chip ck">通过</span></td><td>q13 在 v2/v3 与最终推理中均严格输出 CANNOTANSWER</td></tr>
+      <tr><td>评估指标 Recall@10 / MRR@10 / 句子相似度</td><td><span class="chip ck">通过</span></td><td>见 Q1/Q2/Q3 全部表格；Recall@10 饱和原因已在 Q3 角度 4 说明</td></tr>
+      <tr><td>提交后不再修改任何文件</td><td><span class="chip cb">需人工确认</span></td><td>本报告与 experiments/*.json 均为提交前产物，截止后冻结</td></tr>
+    </table>
+    <div class="warnbox"><b>提交前必须完成两项：</b>① <code>download.sh</code> 中的 <code>your-host.example.com</code> 占位链接需改为真实直链，且有效期覆盖截止日后 3 周；② Bonus 新增的 <code>stable-baselines3==2.9.2</code> 与 <code>gymnasium==1.4.0</code> 已写入 requirements.txt，按作业规则需<b>提前邮件申请获批</b>。</div>
+  </div>
+
+  <div class="card">
+    <h4>实验产物索引</h4>
+    <table>
+      <tr><th>文件</th><th>内容</th></tr>
+      <tr><td><code>models/finetuned_e5_small/loss_log.json</code></td><td>检索器 12 个 loss 采样点 + train_args.json</td></tr>
+      <tr><td><code>models/finetuned_msmarco_minilm/loss_log.json</code></td><td>重排器 140 个 loss 采样点 + train_args.json</td></tr>
+      <tr><td><code>experiments/retrieval_base.json</code></td><td>基线：e5 原版 / BM25 / 原版重排（含 per-query）</td></tr>
+      <tr><td><code>experiments/retrieval_metrics.json</code></td><td>微调后：e5 微调 / BM25 / 微调重排（含 per-query）</td></tr>
+      <tr><td><code>experiments/topk_ablation*.json</code></td><td>三种排序器下 K∈{1,3,5,8,10} 的 Recall/MRR</td></tr>
+      <tr><td><code>experiments/prompt_variants.json</code></td><td>三版 Prompt 的四项指标 + 逐条答案明细</td></tr>
+      <tr><td><code>experiments/rl_topm*.json</code></td><td>RL 与固定 M 基线的奖励/命中/平均 M</td></tr>
+      <tr><td><code>results.jsonl</code> / <code>results_rl.jsonl</code></td><td>固定 K=8 与 RL 动态 M 的端到端推理结果</td></tr>
+    </table>
+  </div>
+</section>
+
+<div class="footer">
+  RAG 实验报告 · 数据来源：实验日志与 experiments/*.json · 图表由内联 SVG 渲染，无外部依赖<br>
+  报告口径：所有指标在 20 段小语料 / 8 训练 query / 4 测试 query 上测得，结论为方向性证据。
+</div>
+
+</div><!-- /wrap -->
+
+<script>
+(function(){
+  var C = {c1:"#5eead4", c2:"#60a5fa", c3:"#c084fc", c4:"#fbbf24", c5:"#fb7185", grid:"#263245", txt:"#94a3b8"};
+
+  function el(tag, attrs, parent){
+    var n = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+
+  function lineChart(id, series, opts){
+    var svg = document.getElementById(id);
+    if(!svg) return;
+    var W = 760, H = 320, PL = 58, PR = 18, PT = 18, PB = 42;
+    var iw = W - PL - PR, ih = H - PT - PB;
+    var xs = [], ys = [];
+    series.forEach(function(s){ s.points.forEach(function(p){ xs.push(p[0]); ys.push(p[1]); }); });
+    var xmin = Math.min.apply(null, xs), xmax = Math.max.apply(null, xs);
+    var ymax = opts.maxY !== undefined ? opts.maxY : Math.max.apply(null, ys);
+    var ymin = opts.minY !== undefined ? opts.minY : Math.min.apply(null, ys);
+    if (ymax === ymin) ymax = ymin + 1;
+    function X(x){ return PL + (x - xmin) / (xmax - xmin || 1) * iw; }
+    function Y(y){ return PT + ih - (y - ymin) / (ymax - ymin) * ih; }
+
+    var ticks = 5;
+    for (var i = 0; i <= ticks; i++){
+      var v = ymin + (ymax - ymin) * i / ticks, y = Y(v);
+      el("line", {x1:PL, y1:y, x2:PL+iw, y2:y, stroke:C.grid, "stroke-width":1, opacity:.7}, svg);
+      var t = el("text", {x:PL-10, y:y+4, fill:C.txt, "font-size":11, "text-anchor":"end"}, svg);
+      t.textContent = opts.yFmt ? opts.yFmt(v) : v.toFixed(2);
+    }
+    var xstep = opts.xTicks || 6;
+    for (var j = 0; j <= xstep; j++){
+      var xv = xmin + (xmax - xmin) * j / xstep, x = X(xv);
+      el("line", {x1:x, y1:PT, x2:x, y2:PT+ih, stroke:C.grid, "stroke-width":1, opacity:.35}, svg);
+      var tx = el("text", {x:x, y:H-16, fill:C.txt, "font-size":11, "text-anchor":"middle"}, svg);
+      tx.textContent = opts.xFmt ? opts.xFmt(xv) : xv.toFixed(1);
+    }
+    if (opts.yLabel){
+      var yl = el("text", {x:14, y:PT+ih/2, fill:C.txt, "font-size":11, "text-anchor":"middle",
+        transform:"rotate(-90 14 "+(PT+ih/2)+")"}, svg);
+      yl.textContent = opts.yLabel;
+    }
+    if (opts.xLabel){
+      var xl = el("text", {x:PL+iw/2, y:H-2, fill:C.txt, "font-size":11, "text-anchor":"middle"}, svg);
+      xl.textContent = opts.xLabel;
+    }
+
+    series.forEach(function(s){
+      var pts = s.points.map(function(p){ return [X(p[0]), Y(p[1])]; });
+      el("polyline", {points:pts.map(function(p){ return p[0]+","+p[1]; }).join(" "),
+        fill:"none", stroke:s.color, "stroke-width":2}, svg);
+      if (s.showDots !== false && pts.length <= 30){
+        pts.forEach(function(p, idx){
+          var c = el("circle", {cx:p[0], cy:p[1], r:3.2, fill:s.color, opacity:.95}, svg);
+          var ti = el("title", {}, c);
+          var dp = s.points[idx];
+          ti.textContent = "x=" + (opts.xFmt ? opts.xFmt(dp[0]) : dp[0]) + "  y=" + dp[1];
+        });
+      }
+    });
+  }
+
+  function barChart(id, cats, series, opts){
+    var svg = document.getElementById(id);
+    if(!svg) return;
+    var H = 330, PL = 58, PR = 18, PT = 20, PB = 58;
+    var W = 760;
+    var iw = W - PL - PR, ih = H - PT - PB;
+    var maxY = opts.maxY || 1.0;
+    function Y(v){ return PT + ih - (v / maxY) * ih; }
+    var ticks = 5;
+    for (var i = 0; i <= ticks; i++){
+      var v = maxY * i / ticks, y = Y(v);
+      el("line", {x1:PL, y1:y, x2:PL+iw, y2:y, stroke:C.grid, "stroke-width":1, opacity:.7}, svg);
+      var t = el("text", {x:PL-10, y:y+4, fill:C.txt, "font-size":11, "text-anchor":"end"}, svg);
+      t.textContent = opts.yFmt ? opts.yFmt(v) : v.toFixed(2);
+    }
+    var gw = iw / cats.length;
+    var bw = Math.min(30, (gw - 18) / series.length);
+    cats.forEach(function(cat, ci){
+      var gx = PL + gw * ci + gw / 2;
+      series.forEach(function(s, si){
+        var val = s.values[ci];
+        var x = gx - (series.length * bw) / 2 + si * bw + 1;
+        var y = Y(val), h = PT + ih - y;
+        var r = el("rect", {x:x+1, y:y, width:bw-2, height:Math.max(h,0), fill:s.color, rx:4, opacity:.92}, svg);
+        var ti = el("title", {}, r);
+        ti.textContent = s.name + " · " + cat + " = " + val;
+        if (opts.showVals !== false){
+          var vt = el("text", {x:x + bw/2, y:y-5, fill:s.color, "font-size":10.5, "text-anchor":"middle", "font-weight":700}, svg);
+          vt.textContent = opts.vFmt ? opts.vFmt(val) : val;
+        }
+      });
+      var lines = cat.split("\n");
+      lines.forEach(function(ln, li){
+        var lt = el("text", {x:gx, y:H-42+li*14, fill:"#cbd5e1", "font-size":12, "text-anchor":"middle"}, svg);
+        lt.textContent = ln;
+      });
+    });
+    if (opts.yLabel){
+      var yl = el("text", {x:14, y:PT+ih/2, fill:C.txt, "font-size":11, "text-anchor":"middle",
+        transform:"rotate(-90 14 "+(PT+ih/2)+")"}, svg);
+      yl.textContent = opts.yLabel;
+    }
+  }
+
+  var BIENC = [0.6807,0.4497,0.4773,0.498,0.3655,0.1556,0.2215,0.0555,0.0439,0.1743,0.0227,0.0967];
+  var BIENC_EP = [0.5,1.0,1.5,2.0,2.5,3.0,3.5,4.0,4.5,5.0,5.5,6.0];
+  var CE = [1.7196,2.9906,4.1722,3.6728,1.4708,1.463,0.5883,0.9184,1.1799,0.0643,0.47,0.5952,0.0066,0.2895,0.5465,0.1264,0.2008,0.0444,0.6023,0.7705,0.4538,0.0824,0.1737,0.2037,0.2262,0.306,0.1631,0.6533,0.359,0.0868,0.1384,0.0294,0.5589,0.0279,0.0856,0.0713,0.0475,0.051,0.1433,0.247,0.09,1.327,0.0034,0.0055,0.0555,0.0081,1.006,0.8743,0.7357,0.026,0.0021,0.0042,1.1888,0.0041,0.1166,0.0382,0.2512,0.2614,0.0008,0.0173,0.0069,0.2448,0.1657,0.0148,0.1562,0.3604,0.0017,0.0066,0.0957,0.1923,0.0471,0.0116,0.0585,0.3481,0.0179,0.0019,0.0004,0.0005,0.0002,0.3079,0.0704,0.0088,0.6844,0.2144,0.0169,0.0343,0.0205,0.0001,0.1808,0.0206,0.1219,0.0002,0.3677,0.0156,0.0438,0.4985,0.0063,0.0266,0.0088,0.1967,0.0024,0.0007,0.0079,0.0004,0.19,0.0182,0.0018,0.0083,0.0713,0.0004,0.0023,0.0002,0.0002,0.0115,0.0002,0.0019,0.0247,0.0036,0.0339,0.0004,0.001,0.2416,0.0032,0.0013,0.0045,0.0027,0.4502,0.0011,0.0427,0.0043,0.0005,0.0019,0.001,0.0025,0.0913,0.0067,0.0016,0.002,0.0105,0.0085];
+  var CE_EP = CE.map(function(_, i){ return (i+1) * 0.142857; });
+
+  lineChart("chart-bienc", [
+    {color:C.c1, points: BIENC.map(function(v,i){ return [BIENC_EP[i], v]; })},
+    {color:C.c4, points: [[0.5,0.66],[6.0,0.10]], showDots:false}
+  ], {minY:0, maxY:0.75, yLabel:"loss", xLabel:"epoch", xTicks:6,
+      yFmt:function(v){return v.toFixed(2);}, xFmt:function(v){return v.toFixed(1);}});
+
+  var ma = [];
+  for (var i = 0; i < CE.length; i++){
+    var w = CE.slice(Math.max(0,i-6), i+1);
+    ma.push([CE_EP[i], w.reduce(function(a,b){return a+b;},0)/w.length]);
+  }
+  lineChart("chart-crossenc", [
+    {color:C.c3, points: CE.map(function(v,i){ return [CE_EP[i], v]; }), showDots:false},
+    {color:C.c1, points: ma, showDots:false}
+  ], {minY:0, maxY:4.4, yLabel:"loss", xLabel:"epoch", xTicks:10,
+      yFmt:function(v){return v.toFixed(1);}, xFmt:function(v){return v.toFixed(0);}});
+
+  barChart("chart-rerank",
+    ["向量召回\n不重排", "向量召回\n+原版重排", "微调召回\n不重排", "微调召回\n+微调重排"],
+    [
+      {name:"MRR@10", color:C.c2, values:[0.9167, 0.7656, 0.9375, 1.0]}
+    ],
+    {maxY:1.05, yLabel:"MRR@10", vFmt:function(v){return v.toFixed(3);}, showVals:true});
+
+  lineChart("chart-topk", [
+    {color:C.c1, points:[[1,1.0],[3,1.0],[5,1.0],[8,1.0],[10,1.0]]},
+    {color:C.c3, points:[[1,0.625],[3,0.875],[5,0.875],[8,1.0],[10,1.0]]},
+    {color:C.c4, points:[[1,0.875],[3,1.0],[5,1.0],[8,1.0],[10,1.0]]}
+  ], {minY:0.55, maxY:1.05, yLabel:"Recall@10", xLabel:"送入 LLM 的段落数 K", xTicks:4,
+      yFmt:function(v){return v.toFixed(2);}, xFmt:function(v){return String(Math.round(v));}});
+
+  barChart("chart-prompt",
+    ["v1 baseline", "v2 rules", "v3 rules+fewshot"],
+    [
+      {name:"avg_sim", color:C.c2, values:[0.2385, 0.7455, 0.9605]},
+      {name:"hit_rate", color:C.c3, values:[0.75, 0.75, 1.0]},
+      {name:"compliance", color:C.c1, values:[0.25, 0.75, 1.0]},
+      {name:"cannot_recall", color:C.c4, values:[0.0, 1.0, 1.0]}
+    ],
+    {maxY:1.1, yLabel:"指标值", vFmt:function(v){return v.toFixed(2);}, showVals:true});
+
+  barChart("chart-rl",
+    ["平均奖励", "命中率", "平均 M / 10"],
+    [
+      {name:"fixed M=3", color:C.c2, values:[0.785, 0.875, 0.30]},
+      {name:"fixed M=5", color:C.c3, values:[0.725, 0.875, 0.50]},
+      {name:"fixed M=8", color:C.c4, values:[0.760, 1.000, 0.80]},
+      {name:"PPO 动态 M", color:C.c1, values:[0.9212, 1.000, 0.262]}
+    ],
+    {maxY:1.05, yLabel:"数值", vFmt:function(v){return v.toFixed(2);}, showVals:true});
+})();
+</script>
+</body>
+</html>

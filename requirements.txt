@@ -1,0 +1,22 @@
+# ============================================================
+# RAG作业依赖清单 —— 版本严格固定
+# 本地Windows调试：faiss-gpu-cu12 可能不兼容，可用 faiss-gpu 或 faiss 替代
+# 提交运行环境：必须使用 faiss-gpu-cu12==1.12.0
+# ============================================================
+transformers==4.56.1
+torch==2.8.0
+datasets==4.0.0
+tqdm==4.67.1
+sentence-transformers==5.1.0
+python-dotenv==1.1.1
+accelerate==1.10.1
+gdown
+
+# 本地调试可替换（注释掉faiss-gpu-cu12，启用下面对应项）：
+# faiss-gpu==1.12.0          # Linux带CUDA
+# faiss==1.12.0              # CPU fallback
+faiss-gpu-cu12==1.12.0
+
+# Bonus（RL Dynamic Top-M）新增依赖 —— 提交前需按作业要求邮件申请获批
+stable-baselines3==2.9.2
+gymnasium==1.4.0

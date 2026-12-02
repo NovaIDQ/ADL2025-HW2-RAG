@@ -1,0 +1,15 @@
+{
+  "data_dir": "data",
+  "corpus": null,
+  "train_file": null,
+  "base_model": "intfloat/multilingual-e5-small",
+  "resume": null,
+  "out_dir": "models/finetuned_e5_small",
+  "epochs": 6,
+  "batch_size": 4,
+  "lr": 3e-05,
+  "warmup_ratio": 0.1,
+  "max_neg_per_query": 4,
+  "seed": 42,
+  "device": null
+}

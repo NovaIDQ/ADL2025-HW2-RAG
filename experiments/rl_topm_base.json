@@ -1,0 +1,22 @@
+{
+  "fixed_m3": {
+    "avg_reward": 0.785,
+    "hit_rate": 0.875,
+    "avg_m": 3.0
+  },
+  "fixed_m5": {
+    "avg_reward": 0.725,
+    "hit_rate": 0.875,
+    "avg_m": 5.0
+  },
+  "fixed_m8": {
+    "avg_reward": 0.76,
+    "hit_rate": 1.0,
+    "avg_m": 8.0
+  },
+  "rl_policy": {
+    "avg_reward": 0.9212,
+    "hit_rate": 1.0,
+    "avg_m": 2.62
+  }
+}

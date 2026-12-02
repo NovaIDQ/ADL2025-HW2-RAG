@@ -1,0 +1,7 @@
+{
+  "biencoder": "models/finetuned_e5_small",
+  "dim": 384,
+  "n_passages": 20,
+  "normalize": true,
+  "index_type": "IndexFlatIP"
+}
